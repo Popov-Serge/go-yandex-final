@@ -1,0 +1,10 @@
+.env
+
+coverage.ps1
+coverage.out
+
+scheduler.db
+scheduler.exe
+
+tmp/
+.idea/

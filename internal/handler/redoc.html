@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <title>API — Планировщик задач</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+    <style>
+        body { margin: 0; padding: 0; }
+    </style>
+</head>
+<body>
+    <div id="redoc-container"></div>
+    <script src="/redoc/redoc.standalone.js"></script>
+    <script>
+        Redoc.init("/api/openapi.yaml", {
+            scrollYOffset: 0,
+            hideDownloadButton: false,
+            theme: {
+                colors: { primary: { main: "#2c7be5" } },
+                typography: {
+                    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
+                    headings: { fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif" }
+                }
+            }
+        }, document.getElementById("redoc-container"));
+    </script>
+</body>
+</html>

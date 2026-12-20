@@ -1,0 +1,327 @@
+openapi: 3.0.3
+info:
+  title: Планировщик задач
+  description: |
+    REST API планировщика задач. Даты передаются в формате **YYYYMMDD** (например `20240201`).
+
+    **Аутентификация:** если задана переменная окружения `TODO_PASSWORD`, для методов задач нужна cookie `token`.
+    Получить токен: `POST /api/signin` с телом `{"password": "…"}`. Эндпоинты `/api/nextdate`, `/api/signin` и `/api/docs` доступны без авторизации.
+
+    **Правила repeat:** `d N` (1–400 дней), `y`, `w 1,3,7` (дни недели), `m 1,15,-1` (дни месяца, опционально месяцы).
+  version: 1.0.0
+servers:
+  - url: /
+    description: Текущий хост
+tags:
+  - name: Повторения
+    description: Вычисление следующей даты по правилу repeat
+  - name: Аутентификация
+    description: Вход по паролю и получение JWT
+  - name: Задачи
+    description: CRUD задач и отметка о выполнении
+paths:
+  /api/nextdate:
+    get:
+      summary: Следующая дата по правилу повторения
+      description: Возвращает ближайшую дату после `now`, подходящую под правило repeat.
+      operationId: getNextDate
+      tags: [Повторения]
+      parameters:
+        - name: now
+          in: query
+          description: От какой даты искать; по умолчанию — сегодня
+          schema:
+            type: string
+            example: "20240126"
+        - name: date
+          in: query
+          required: true
+          description: Исходная дата задачи (от неё отсчитываются повторения)
+          schema:
+            type: string
+            example: "20240113"
+        - name: repeat
+          in: query
+          required: true
+          description: Правило повторения (d, y, w, m)
+          schema:
+            type: string
+            example: "d 7"
+      responses:
+        "200":
+          description: Следующая дата в формате YYYYMMDD (text/plain)
+          content:
+            text/plain:
+              schema:
+                type: string
+                description: Дата следующего выполнения
+                example: "20240127"
+        "400":
+          description: Некорректные параметры или правило repeat (text/plain)
+          content:
+            text/plain:
+              schema:
+                type: string
+                description: Текст ошибки
+  /api/signin:
+    post:
+      summary: Вход по паролю
+      description: Сверяет пароль с `TODO_PASSWORD` и возвращает JWT в cookie `token`.
+      operationId: signIn
+      tags: [Аутентификация]
+      requestBody:
+        required: true
+        description: Пароль пользователя
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+                  description: Пароль из переменной окружения TODO_PASSWORD
+                  example: "12345"
+      responses:
+        "200":
+          description: Успешный вход (поле token) или ошибка (поле error)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [token]
+                    properties:
+                      token:
+                        type: string
+                        description: JWT для cookie token
+                  - $ref: "#/components/schemas/Error"
+              examples:
+                success:
+                  summary: Успех
+                  value: { token: "eyJhbGciOiJIUzI1NiIs…" }
+                failure:
+                  summary: Неверный пароль
+                  value: { error: "Неверный пароль" }
+  /api/tasks:
+    get:
+      summary: Список ближайших задач (до 50)
+      description: Задачи отсортированы по полю date по возрастанию.
+      operationId: listTasks
+      tags: [Задачи]
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: search
+          in: query
+          description: Подстрока в title/comment или дата в формате ДД.ММ.ГГГГ
+          schema:
+            type: string
+            example: "бассейн"
+      responses:
+        "200":
+          description: Список задач в поле tasks
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tasks]
+                properties:
+                  tasks:
+                    type: array
+                    description: Ближайшие задачи
+                    items:
+                      $ref: "#/components/schemas/Task"
+        "401":
+          description: Требуется авторизация (cookie token)
+  /api/task:
+    get:
+      summary: Получить задачу по id
+      description: Возвращает все поля задачи или ошибку, если id не найден.
+      operationId: getTask
+      tags: [Задачи]
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/taskId"
+      responses:
+        "200":
+          description: Задача или объект с полем error
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/Task"
+                  - $ref: "#/components/schemas/Error"
+        "401":
+          description: Требуется авторизация (cookie token)
+    post:
+      summary: Создать задачу
+      description: Поле title обязательно; дата и repeat проверяются на сервере.
+      operationId: createTask
+      tags: [Задачи]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        description: Параметры новой задачи
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskInput"
+            example:
+              date: "20240201"
+              title: "Подвести итог"
+              comment: "Мой комментарий"
+              repeat: "d 5"
+      responses:
+        "200":
+          description: Созданная задача (поле id) или ошибка
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [id]
+                    properties:
+                      id:
+                        type: string
+                        description: Идентификатор новой записи
+                  - $ref: "#/components/schemas/Error"
+        "401":
+          description: Требуется авторизация (cookie token)
+    put:
+      summary: Обновить задачу
+      description: Обновляет задачу с указанным id; те же проверки, что при создании.
+      operationId: updateTask
+      tags: [Задачи]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        description: Поля задачи с обязательным id
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Task"
+      responses:
+        "200":
+          description: Успех (пустой JSON) или ошибка в поле error
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    description: Пустой объект при успехе
+                    maxProperties: 0
+                  - $ref: "#/components/schemas/Error"
+        "401":
+          description: Требуется авторизация (cookie token)
+    delete:
+      summary: Удалить задачу
+      description: Удаляет запись scheduler с указанным id.
+      operationId: deleteTask
+      tags: [Задачи]
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/taskId"
+      responses:
+        "200":
+          description: Успех (пустой JSON) или ошибка
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    description: Пустой объект при успехе
+                    maxProperties: 0
+                  - $ref: "#/components/schemas/Error"
+        "401":
+          description: Требуется авторизация (cookie token)
+  /api/task/done:
+    post:
+      summary: Отметить выполненной
+      description: Без repeat задача удаляется; иначе поле date обновляется на следующую дату по правилу.
+      operationId: completeTask
+      tags: [Задачи]
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/taskId"
+      responses:
+        "200":
+          description: Успех (пустой JSON) или ошибка
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    description: Пустой объект при успехе
+                    maxProperties: 0
+                  - $ref: "#/components/schemas/Error"
+        "401":
+          description: Требуется авторизация (cookie token)
+components:
+  parameters:
+    taskId:
+      name: id
+      in: query
+      required: true
+      description: Идентификатор задачи в таблице scheduler
+      schema:
+        type: string
+        example: "185"
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: token
+      description: JWT из ответа POST /api/signin (если задан TODO_PASSWORD)
+  schemas:
+    Task:
+      type: object
+      description: Задача планировщика
+      properties:
+        id:
+          type: string
+          description: Идентификатор записи
+        date:
+          type: string
+          description: Дата выполнения (YYYYMMDD)
+          example: "20240201"
+        title:
+          type: string
+          description: Заголовок
+        comment:
+          type: string
+          description: Комментарий
+        repeat:
+          type: string
+          description: Правило повторения; пустая строка — одноразовая задача
+          example: "d 5"
+    TaskInput:
+      type: object
+      description: Тело запроса при создании задачи (без id)
+      required: [title]
+      properties:
+        date:
+          type: string
+          description: Дата; если пусто — сегодня
+        title:
+          type: string
+          description: Обязательный заголовок
+        comment:
+          type: string
+          description: Комментарий
+        repeat:
+          type: string
+          description: Правило повторения
+    Error:
+      type: object
+      description: Ответ при ошибке обработки запроса
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: Текст ошибки для пользователя

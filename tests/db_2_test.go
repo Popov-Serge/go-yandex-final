@@ -2,6 +2,7 @@ package tests
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -28,6 +29,9 @@ func openDB(t *testing.T) *sqlx.DB {
 	envFile := os.Getenv("TODO_DBFILE")
 	if len(envFile) > 0 {
 		dbfile = envFile
+		if !filepath.IsAbs(dbfile) {
+			dbfile = filepath.Join("..", dbfile)
+		}
 	}
 	db, err := sqlx.Connect("sqlite", dbfile)
 	assert.NoError(t, err)
