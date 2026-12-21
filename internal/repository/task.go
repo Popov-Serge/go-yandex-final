@@ -2,6 +2,7 @@ package repository
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -29,6 +30,9 @@ func GetTask(id string) (*Task, error) {
 	var dbID int64
 	err := db.QueryRow(query, id).Scan(&dbID, &task.Date, &task.Title, &task.Comment, &task.Repeat)
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
 		return nil, err
 	}
 	task.ID = fmt.Sprintf("%d", dbID)
@@ -95,7 +99,7 @@ func UpdateTask(task *Task) error {
 		return err
 	}
 	if count == 0 {
-		return fmt.Errorf("incorrect id for updating task")
+		return ErrNotFound
 	}
 	return nil
 }
@@ -111,7 +115,7 @@ func UpdateDate(date, id string) error {
 		return err
 	}
 	if count == 0 {
-		return fmt.Errorf("task not found")
+		return ErrNotFound
 	}
 	return nil
 }
@@ -126,7 +130,7 @@ func DeleteTask(id string) error {
 		return err
 	}
 	if count == 0 {
-		return fmt.Errorf("task not found")
+		return ErrNotFound
 	}
 	return nil
 }

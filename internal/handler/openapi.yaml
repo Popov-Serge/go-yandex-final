@@ -84,25 +84,39 @@ paths:
                   example: "12345"
       responses:
         "200":
-          description: Успешный вход (поле token) или ошибка (поле error)
+          description: Успешный вход, JWT в поле token
           content:
             application/json:
               schema:
-                oneOf:
-                  - type: object
-                    required: [token]
-                    properties:
-                      token:
-                        type: string
-                        description: JWT для cookie token
-                  - $ref: "#/components/schemas/Error"
+                type: object
+                required: [token]
+                properties:
+                  token:
+                    type: string
+                    description: JWT для cookie token
               examples:
                 success:
                   summary: Успех
                   value: { token: "eyJhbGciOiJIUzI1NiIs…" }
-                failure:
-                  summary: Неверный пароль
-                  value: { error: "Неверный пароль" }
+        "400":
+          description: Некорректное тело запроса
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Неверный пароль
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example: { error: "Неверный пароль" }
+        "500":
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/tasks:
     get:
       summary: Список ближайших задач (до 50)
@@ -134,6 +148,12 @@ paths:
                       $ref: "#/components/schemas/Task"
         "401":
           description: Требуется авторизация (cookie token)
+        "500":
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/task:
     get:
       summary: Получить задачу по id
@@ -146,15 +166,37 @@ paths:
         - $ref: "#/components/parameters/taskId"
       responses:
         "200":
-          description: Задача или объект с полем error
+          description: Задача
           content:
             application/json:
               schema:
-                oneOf:
-                  - $ref: "#/components/schemas/Task"
-                  - $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/Task"
+        "400":
+          description: Не указан идентификатор задачи
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Требуется авторизация (cookie token)
+        "404":
+          description: Задача не найдена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "405":
+          description: Метод не поддерживается
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     post:
       summary: Создать задачу
       description: Поле title обязательно; дата и repeat проверяются на сервере.
@@ -176,20 +218,36 @@ paths:
               repeat: "d 5"
       responses:
         "200":
-          description: Созданная задача (поле id) или ошибка
+          description: Идентификатор созданной задачи (поле id)
           content:
             application/json:
               schema:
-                oneOf:
-                  - type: object
-                    required: [id]
-                    properties:
-                      id:
-                        type: string
-                        description: Идентификатор новой записи
-                  - $ref: "#/components/schemas/Error"
+                type: object
+                required: [id]
+                properties:
+                  id:
+                    type: string
+                    description: Идентификатор новой записи
+        "400":
+          description: Некорректное тело запроса или невалидные поля задачи
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Требуется авторизация (cookie token)
+        "405":
+          description: Метод не поддерживается
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     put:
       summary: Обновить задачу
       description: Обновляет задачу с указанным id; те же проверки, что при создании.
@@ -206,17 +264,39 @@ paths:
               $ref: "#/components/schemas/Task"
       responses:
         "200":
-          description: Успех (пустой JSON) или ошибка в поле error
+          description: Успех (пустой JSON)
           content:
             application/json:
               schema:
-                oneOf:
-                  - type: object
-                    description: Пустой объект при успехе
-                    maxProperties: 0
-                  - $ref: "#/components/schemas/Error"
+                type: object
+                description: Пустой объект при успехе
+                maxProperties: 0
+        "400":
+          description: Некорректное тело запроса или невалидные поля задачи
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Требуется авторизация (cookie token)
+        "404":
+          description: Задача не найдена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "405":
+          description: Метод не поддерживается
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     delete:
       summary: Удалить задачу
       description: Удаляет запись scheduler с указанным id.
@@ -228,17 +308,39 @@ paths:
         - $ref: "#/components/parameters/taskId"
       responses:
         "200":
-          description: Успех (пустой JSON) или ошибка
+          description: Успех (пустой JSON)
           content:
             application/json:
               schema:
-                oneOf:
-                  - type: object
-                    description: Пустой объект при успехе
-                    maxProperties: 0
-                  - $ref: "#/components/schemas/Error"
+                type: object
+                description: Пустой объект при успехе
+                maxProperties: 0
+        "400":
+          description: Не указан идентификатор задачи
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Требуется авторизация (cookie token)
+        "404":
+          description: Задача не найдена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "405":
+          description: Метод не поддерживается
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/task/done:
     post:
       summary: Отметить выполненной
@@ -251,17 +353,39 @@ paths:
         - $ref: "#/components/parameters/taskId"
       responses:
         "200":
-          description: Успех (пустой JSON) или ошибка
+          description: Успех (пустой JSON)
           content:
             application/json:
               schema:
-                oneOf:
-                  - type: object
-                    description: Пустой объект при успехе
-                    maxProperties: 0
-                  - $ref: "#/components/schemas/Error"
+                type: object
+                description: Пустой объект при успехе
+                maxProperties: 0
+        "400":
+          description: Не указан идентификатор задачи или некорректное правило repeat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Требуется авторизация (cookie token)
+        "404":
+          description: Задача не найдена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "405":
+          description: Метод не поддерживается
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   parameters:
     taskId:

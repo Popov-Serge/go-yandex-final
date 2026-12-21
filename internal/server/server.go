@@ -13,6 +13,11 @@ func Run(cfg config.Config) error {
 	if err := repository.Init(cfg.DBFile); err != nil {
 		return err
 	}
+	defer func() {
+		if err := repository.Close(); err != nil {
+			log.Printf("failed to close database: %v", err)
+		}
+	}()
 
 	mux := http.NewServeMux()
 	handler.RegisterRoutesOn(mux)

@@ -7,6 +7,8 @@ import (
 	_ "modernc.org/sqlite"
 )
 
+var ErrNotFound = errors.New("task not found")
+
 const schema = `
 CREATE TABLE scheduler (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -28,10 +30,23 @@ func Init(dbFile string) error {
 	}
 
 	if err := ensureSchema(); err != nil {
+		_ = db.Close()
 		return err
 	}
 
-	return db.Ping()
+	if err := db.Ping(); err != nil {
+		_ = db.Close()
+		return err
+	}
+
+	return nil
+}
+
+func Close() error {
+	if db == nil {
+		return nil
+	}
+	return db.Close()
 }
 
 func ensureSchema() error {

@@ -2,6 +2,7 @@ package handler
 
 import (
 	_ "embed"
+	"log"
 	"net/http"
 )
 
@@ -17,7 +18,9 @@ func docsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=UTF-8")
-	_, _ = w.Write(redocHTML)
+	if _, err := w.Write(redocHTML); err != nil {
+		log.Printf("docsHandler: %v", err)
+	}
 }
 
 func docsRedirectHandler(w http.ResponseWriter, r *http.Request) {
@@ -30,5 +33,7 @@ func openAPIHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/yaml; charset=UTF-8")
-	_, _ = w.Write(openAPISpec)
+	if _, err := w.Write(openAPISpec); err != nil {
+		log.Printf("openAPIHandler: %v", err)
+	}
 }

@@ -44,31 +44,31 @@ func checkDate(task *repository.Task) error {
 func addTaskHandler(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		writeError(w, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 
 	var task repository.Task
 	if err := json.Unmarshal(body, &task); err != nil {
-		writeError(w, err.Error())
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	if task.Title == "" {
-		writeError(w, "Не указан заголовок задачи")
+		writeError(w, http.StatusBadRequest, "Не указан заголовок задачи")
 		return
 	}
 
 	if err := checkDate(&task); err != nil {
-		writeError(w, err.Error())
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	id, err := repository.AddTask(&task)
 	if err != nil {
-		writeError(w, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 
-	writeJSON(w, idResponse{ID: fmt.Sprintf("%d", id)})
+	writeJSON(w, http.StatusOK, idResponse{ID: fmt.Sprintf("%d", id)})
 }

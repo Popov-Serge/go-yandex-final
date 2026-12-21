@@ -14,11 +14,11 @@ func tasksHandler(w http.ResponseWriter, r *http.Request) {
 	search := r.FormValue("search")
 	tasks, err := repository.Tasks(50, search)
 	if err != nil {
-		writeError(w, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	if tasks == nil {
 		tasks = make([]*repository.Task, 0)
 	}
-	writeJSON(w, tasksResponse{Tasks: tasks})
+	writeJSON(w, http.StatusOK, tasksResponse{Tasks: tasks})
 }

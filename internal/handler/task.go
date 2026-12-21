@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"time"
@@ -19,114 +20,144 @@ func taskHandler(w http.ResponseWriter, r *http.Request) {
 		updateTaskHandler(w, r)
 	case http.MethodDelete:
 		deleteTaskHandler(w, r)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "Метод не поддерживается")
 	}
 }
 
 func getTaskHandler(w http.ResponseWriter, r *http.Request) {
 	id := r.FormValue("id")
 	if id == "" {
-		writeError(w, "Не указан идентификатор")
+		writeError(w, http.StatusBadRequest, "Не указан идентификатор")
 		return
 	}
 
 	task, err := repository.GetTask(id)
 	if err != nil {
-		writeError(w, "Задача не найдена")
+		if errors.Is(err, repository.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "Задача не найдена")
+			return
+		}
+		writeInternalError(w, err)
 		return
 	}
 
-	writeJSON(w, task)
+	writeJSON(w, http.StatusOK, task)
 }
 
 func updateTaskHandler(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		writeError(w, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 
 	var task repository.Task
 	if err := json.Unmarshal(body, &task); err != nil {
-		writeError(w, err.Error())
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	if task.ID == "" {
-		writeError(w, "Не указан идентификатор")
+		writeError(w, http.StatusBadRequest, "Не указан идентификатор")
 		return
 	}
 
 	if task.Title == "" {
-		writeError(w, "Не указан заголовок задачи")
+		writeError(w, http.StatusBadRequest, "Не указан заголовок задачи")
 		return
 	}
 
 	if _, err := repository.GetTask(task.ID); err != nil {
-		writeError(w, "Задача не найдена")
+		if errors.Is(err, repository.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "Задача не найдена")
+			return
+		}
+		writeInternalError(w, err)
 		return
 	}
 
 	if err := checkDate(&task); err != nil {
-		writeError(w, err.Error())
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	if err := repository.UpdateTask(&task); err != nil {
-		writeError(w, err.Error())
+		if errors.Is(err, repository.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "Задача не найдена")
+			return
+		}
+		writeInternalError(w, err)
 		return
 	}
 
-	writeJSON(w, struct{}{})
+	writeJSON(w, http.StatusOK, struct{}{})
 }
 
 func deleteTaskHandler(w http.ResponseWriter, r *http.Request) {
 	id := r.FormValue("id")
 	if id == "" {
-		writeError(w, "Не указан идентификатор")
+		writeError(w, http.StatusBadRequest, "Не указан идентификатор")
 		return
 	}
 
 	if err := repository.DeleteTask(id); err != nil {
-		writeError(w, err.Error())
+		if errors.Is(err, repository.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "Задача не найдена")
+			return
+		}
+		writeInternalError(w, err)
 		return
 	}
 
-	writeJSON(w, struct{}{})
+	writeJSON(w, http.StatusOK, struct{}{})
 }
 
 func doneHandler(w http.ResponseWriter, r *http.Request) {
 	id := r.FormValue("id")
 	if id == "" {
-		writeError(w, "Не указан идентификатор")
+		writeError(w, http.StatusBadRequest, "Не указан идентификатор")
 		return
 	}
 
 	task, err := repository.GetTask(id)
 	if err != nil {
-		writeError(w, "Задача не найдена")
+		if errors.Is(err, repository.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "Задача не найдена")
+			return
+		}
+		writeInternalError(w, err)
 		return
 	}
 
 	if task.Repeat == "" {
 		if err := repository.DeleteTask(id); err != nil {
-			writeError(w, err.Error())
+			if errors.Is(err, repository.ErrNotFound) {
+				writeError(w, http.StatusNotFound, "Задача не найдена")
+				return
+			}
+			writeInternalError(w, err)
 			return
 		}
-		writeJSON(w, struct{}{})
+		writeJSON(w, http.StatusOK, struct{}{})
 		return
 	}
 
 	now := time.Now()
 	next, err := NextDate(now, task.Date, task.Repeat)
 	if err != nil {
-		writeError(w, err.Error())
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	if err := repository.UpdateDate(next, id); err != nil {
-		writeError(w, err.Error())
+		if errors.Is(err, repository.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "Задача не найдена")
+			return
+		}
+		writeInternalError(w, err)
 		return
 	}
 
-	writeJSON(w, struct{}{})
+	writeJSON(w, http.StatusOK, struct{}{})
 }

@@ -18,27 +18,27 @@ type signInResponse struct {
 func signInHandler(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		writeError(w, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 
 	var req signInRequest
 	if err := json.Unmarshal(body, &req); err != nil {
-		writeError(w, err.Error())
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	password := os.Getenv("TODO_PASSWORD")
 	if req.Password != password {
-		writeError(w, "Неверный пароль")
+		writeError(w, http.StatusUnauthorized, "Неверный пароль")
 		return
 	}
 
 	token, err := generateToken(password)
 	if err != nil {
-		writeError(w, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 
-	writeJSON(w, signInResponse{Token: token})
+	writeJSON(w, http.StatusOK, signInResponse{Token: token})
 }
